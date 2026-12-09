@@ -1,0 +1,32 @@
+# TODO(traphic): Release publishing is intentionally disabled.
+#
+# Do not publish to PyPI, Docker Hub, GHCR, or any other registry until both
+# of the following are decided:
+#
+# 1. Distribution name. The upstream name `heretic-llm` is still the archived
+#    project's PyPI project. Do not upload this fork under that name unless
+#    the PyPI project is transferred. A new name (for example `traphic-heretic`)
+#    is required before any upload. The import package and the `heretic`
+#    command can stay unchanged.
+# 2. Credentials. Use a trusted publisher created for THIS repository only.
+#    Do not reuse an upstream token, environment, or secret, and do not tag
+#    images as the upstream author.
+#
+# When that is decided, replace this stub. Until then the job condition is
+# false, so workflow_dispatch does nothing.
+
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publishing is disabled
+        run: echo "Release publishing is disabled. See the comments in this file and MAINTAINING.md."

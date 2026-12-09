@@ -1,0 +1,14 @@
+Heretic
+Copyright (C) 2025-2026 Philipp Emanuel Weidmann <pew@worldwidemann.com>
+and contributors.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. The full license text is in the file LICENSE.
+
+This repository, https://github.com/traphique/heretic, is a maintained fork of
+the archived project https://github.com/p-e-w/heretic (archived 2026-11-28,
+https://github.com/p-e-w/heretic/issues/601). The original copyright and the
+credit to Philipp Emanuel Weidmann are retained. The distribution name remains
+heretic-llm and the command-line program remains heretic.

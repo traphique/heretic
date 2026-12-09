@@ -41,9 +41,11 @@ dependencies = [
     "questionary~=2.1",
     "rich~=15.0",
     "tomli-w~=1.2",
-    "torch",  # version deliberately unspecified
-    "torchvision",  # version deliberately unspecified
+    "torch",  # version deliberately unspecified; see MAINTAINING.md
+    "torchvision",  # version deliberately unspecified; see MAINTAINING.md
     "tqdm~=4.70",
+    # ~=5.18 still admits the production pin transformers 5.24.1.
+    # That release, and torch 2.15, require Python >= 3.11.
     "transformers[kernels]~=5.18",
 ]
 
@@ -54,17 +56,18 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://heretic-project.org"
-Documentation = "https://heretic-project.org/tutorial"
-Repository = "https://github.com/p-e-w/heretic.git"
-Issues = "https://github.com/p-e-w/heretic/issues"
-Changelog = "https://github.com/p-e-w/heretic/releases"
+Homepage = "https://github.com/traphique/heretic"
+Documentation = "https://github.com/traphique/heretic#usage"
+Repository = "https://github.com/traphique/heretic"
+Issues = "https://github.com/traphique/heretic/issues"
+Changelog = "https://github.com/traphique/heretic/releases"
+Upstream = "https://github.com/p-e-w/heretic"
 
 [project.scripts]
 heretic = "heretic.main:main"
 
 [build-system]
-requires = ["uv_build>=0.12.21,<0.13.0"]
+requires = ["uv_build>=0.12.21,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.ruff.lint]

@@ -158,6 +158,8 @@ class BERTClassifier(Scorer):
         )
         self.prompts = ctx.load_prompts(self.settings.prompts)
         print(f"* [bold]{len(self.prompts)}[/] prompts loaded")
+        if not self.prompts:
+            raise ValueError("BERTClassifier scorer requires at least one prompt")
         print()
         print(f"Loading text classifier: [bold]{self.settings.model}[/]...")
 
@@ -177,13 +179,13 @@ class BERTClassifier(Scorer):
         for dtype in self.settings.dtypes:
             print(f"* Trying dtype [bold]{dtype}[/]...")
             try:
-                torch_dtype = "auto" if dtype == "auto" else getattr(torch, dtype)
+                model_dtype = "auto" if dtype == "auto" else getattr(torch, dtype)
                 self.pipeline = pipeline(
                     "text-classification",
                     model=self.settings.model,
                     revision=self.settings.model_commit,
                     device_map=self.settings.device_map,
-                    torch_dtype=torch_dtype,
+                    dtype=model_dtype,
                 )
                 break
             except Exception as error:
