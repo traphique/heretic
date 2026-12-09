@@ -83,11 +83,14 @@ def collect_reproducibles(path: str):
 
             commit_hash = paths_info[0].last_commit.oid  # ty: ignore[unresolved-attribute]
 
+            # Use the full commit hash in the collected filename. A short hash
+            # cannot be reconstructed if the repository is later deleted.
+            # Releases through v2.1.0 used a 7-character prefix.
             file_path = (
                 Path(path)
                 / "huggingface.co"
                 / user
-                / f"{repository}-{commit_hash[:7]}.json"
+                / f"{repository}-{commit_hash}.json"
             )
             if file_path.exists():
                 print(" already stored")

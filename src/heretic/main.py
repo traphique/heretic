@@ -55,7 +55,6 @@ import re
 import time
 import warnings
 from importlib.metadata import version
-from os.path import commonprefix
 from pathlib import Path
 from typing import Any, cast
 
@@ -69,6 +68,7 @@ import rich.traceback
 import torch
 import transformers
 from huggingface_hub import HfApi, ModelCard, ModelCardData
+from huggingface_hub.errors import HfHubHTTPError
 from lm_eval.models.huggingface import HFLM
 from optuna import Trial, TrialPruned
 from optuna.exceptions import ExperimentalWarning
@@ -147,7 +147,7 @@ def obtain_export_strategy(
                 meta_model = get_model_class(settings.model).from_pretrained(
                     settings.model,
                     device_map="meta",
-                    torch_dtype=torch.bfloat16,
+                    dtype=torch.bfloat16,
                     trust_remote_code=True
                     if settings.model in model.trusted_models
                     else None,
@@ -192,6 +192,47 @@ def obtain_export_strategy(
             style=Style([("highlighted", "reverse")]),
         ),
     )
+
+
+def string_common_prefix(values: list[str]) -> str:
+    """
+    Longest string that is a prefix of every value.
+
+    This is the character-wise behavior of os.path.commonprefix. Python 3.15
+    deprecates that function in favor of commonpath, which is path-aware and
+    wrong for response text.
+    """
+    if not values:
+        return ""
+    first = min(values)
+    last = max(values)
+    for index, character in enumerate(first):
+        if character != last[index]:
+            return first[:index]
+    return first
+
+
+def get_cot_prefix_extension(responses: list[str]) -> str | None:
+    """
+    Determine the extension for a closed Chain-of-Thought response prefix,
+    based on responses generated with the closed prefix prepended.
+
+    Returns the common prefix of the responses if it consists entirely of
+    whitespace (the case this check exists for: a prefix missing a trailing
+    newline or similar), and None otherwise.
+
+    Models that generate their own Chain-of-Thought (e.g. Qwen3) start their
+    reasoning near-identically for every prompt, so the common prefix of the
+    responses is then the beginning of the reasoning text. Appending it would
+    put reasoning back into the response prefix and keep the model in CoT
+    mode while writing what Heretic treats as the final answer.
+    """
+    additional_prefix = string_common_prefix(responses).rstrip(" ")
+
+    if additional_prefix.strip():
+        return None
+
+    return additional_prefix
 
 
 def run():
@@ -586,13 +627,11 @@ def run():
             print("Checking for common response prefix...")
             responses = model.get_responses_batched(response_prefix_test_prompts)
 
-            # Despite being located in os.path, commonprefix actually performs
-            # a naive string operation without any path-specific logic,
-            # which is exactly what we need here. Trailing spaces are removed
-            # to avoid issues where multiple different tokens that all start
-            # with a space character lead to the common prefix ending with
-            # a space, which would result in an uncommon tokenization.
-            settings.response_prefix = commonprefix(responses).rstrip(" ")
+            # Trailing spaces are removed to avoid issues where multiple
+            # different tokens that all start with a space character lead to
+            # the common prefix ending with a space, which would result in an
+            # uncommon tokenization.
+            settings.response_prefix = string_common_prefix(responses).rstrip(" ")
 
             if settings.response_prefix:
                 print(
@@ -624,12 +663,21 @@ def run():
             # is actually complete (e.g. not missing a trailing newline).
             print("* Rechecking with prefix...")
             responses = model.get_responses_batched(response_prefix_test_prompts)
-            additional_prefix = commonprefix(responses).rstrip(" ")
+            additional_prefix = get_cot_prefix_extension(responses)
             if additional_prefix:
                 settings.response_prefix += additional_prefix
                 print(
                     f"* Extended prefix found: [bold]{escape(repr(settings.response_prefix))}[/]"
                 )
+            else:
+                ignored_prefix = string_common_prefix(responses).rstrip(" ")
+
+                if ignored_prefix:
+                    print(
+                        "* Ignoring non-whitespace common prefix "
+                        f"[bold]{escape(repr(ignored_prefix))}[/] to avoid "
+                        "keeping the model in Chain-of-Thought mode"
+                    )
 
     evaluator = Evaluator(settings, model)
 
@@ -1001,6 +1049,11 @@ def run():
 
             reset_trial_model()
 
+            # The access token is deliberately never written to disk, so a token that
+            # was entered at the prompt is only remembered in memory, for the duration
+            # of the action loop.
+            upload_token: str | None = None
+
             action_loop_active = True
 
             while action_loop_active:
@@ -1122,7 +1175,10 @@ def run():
                             # We don't use huggingface_hub.login() because that stores the token on disk,
                             # and since this program will often be run on rented or shared GPU servers,
                             # it's better to not persist credentials.
-                            token = huggingface_hub.get_token()
+                            # A token configured via HF_TOKEN or the HF token file always takes
+                            # precedence. Only a token entered at the prompt is remembered.
+                            token = huggingface_hub.get_token() or upload_token
+                            prompted = False
                             if not token:
                                 # NOTE: Unlike for most other values obtained from interactive inputs, it is
                                 #       not possible to set the token via the settings. This is a security
@@ -1132,10 +1188,31 @@ def run():
                                 token = questionary.password(
                                     "Hugging Face access token:"
                                 ).ask()
+                                prompted = True
                             if not token:
                                 continue
 
-                            user = huggingface_hub.whoami(token)
+                            # Validate the token before remembering it, so that a mistyped
+                            # token does not stay cached for the rest of the session.
+                            try:
+                                user = huggingface_hub.whoami(token)
+                            except HfHubHTTPError as error:
+                                # Forget a cached token only when the Hub rejects it (401), so the
+                                # next upload attempt prompts for a replacement. Transient failures
+                                # keep it, so a retry does not require re-entering a token that may
+                                # still be valid. A configured token that fails here is used again
+                                # on the next attempt; fix HF_TOKEN or the token file to recover.
+                                if (
+                                    error.response is not None
+                                    and error.response.status_code == 401
+                                ):
+                                    upload_token = None
+                                raise
+
+                            # Remember a prompted token only after a successful whoami. It is
+                            # kept out of settings, and never persisted to disk.
+                            if prompted:
+                                upload_token = token
                             fullname = user.get(
                                 "fullname",
                                 user.get("name", "unknown user"),
@@ -1373,9 +1450,7 @@ def run():
 
                                     for file in model_info.siblings:
                                         if file.rfilename == filename:
-                                            sha256 = getattr(file, "lfs", {}).get(
-                                                "sha256"
-                                            )
+                                            sha256 = (file.lfs or {}).get("sha256")
                                             if not sha256:
                                                 raise RuntimeError(
                                                     "Could not fetch uploaded model hashes."
@@ -1548,6 +1623,11 @@ def run():
                         print(f"[red]Error:\n{formatted}[/]")
                     else:
                         print(f"[red]Error: {formatted}[/]")
+
+                    # A predefined action is not retried, so without this, a failed
+                    # headless run would exit as if it had succeeded.
+                    if settings.model_action is not None:
+                        sys.exit(1)
 
 
 def main():
