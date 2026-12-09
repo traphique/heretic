@@ -1,4 +1,9 @@
-# THIS REPOSITORY HAS BEEN ARCHIVED. See https://github.com/p-e-w/heretic/issues/601 for more information.
+> **Maintained fork.** This repository continues Heretic after
+> [p-e-w/heretic](https://github.com/p-e-w/heretic) was archived on 2026-11-28
+> with no maintainer ([farewell note](https://github.com/p-e-w/heretic/issues/601)).
+> The original work is by Philipp Emanuel Weidmann. The license remains
+> AGPL-3.0-or-later. The package name is still `heretic-llm` and the command
+> is still `heretic`. See [NOTICE](/NOTICE) and [MAINTAINING.md](/MAINTAINING.md).
 
 <div align="center">
 
@@ -296,6 +301,16 @@ If you use Heretic for your research, please cite it using the following BibTeX 
   howpublished = {\url{https://github.com/p-e-w/heretic}}
 }
 ```
+
+
+## Fork
+
+[traphique/heretic](https://github.com/traphique/heretic) is a maintained fork of
+[p-e-w/heretic](https://github.com/p-e-w/heretic), which Philipp Emanuel Weidmann
+archived on 28 November 2026. Copyright and credit for the original project stay
+with him and the contributors named in the history. This fork does not change the
+package name (`heretic-llm`) or the `heretic` command. Maintenance notes are in
+[MAINTAINING.md](/MAINTAINING.md).
 
 
 ## License
